@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  exchange1:
+    image: exchange1:latest
+    container_name: exchange1
+    ports:
+      - "40101:40101"
+    restart: unless-stopped
+
+  exchange2:
+    image: exchange2:latest
+    container_name: exchange2
+    ports:
+      - "40102:40102"
+    restart: unless-stopped
+
+  exchange3:
+    image: exchange3:latest
+    container_name: exchange3
+    ports:
+      - "40103:40103"
+    restart: unless-stopped

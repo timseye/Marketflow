@@ -1,8 +1,6 @@
 package main
 
-import (
-	"marketflow/internal/infrastructure/exchange"
-)
+import "marketflow/internal/adapters/exchange"
 
 func main() {
 	adresses := []string{"localhost:40101", "localhost:40102", "localhost:40103"}

@@ -7,7 +7,7 @@ import (
 )
 
 func HandleConnection(address string) {
-	conn, err := net.Dial("tcp", "localhost:40101")
+	conn, err := net.Dial("tcp", address)
 	if err != nil {
 		fmt.Println("Error connecting:", err)
 		return

@@ -2,7 +2,9 @@ package exchange
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
+	"marketflow/internal/domain/models"
 	"net"
 )
 
@@ -18,6 +20,15 @@ func HandleConnection(address string) {
 
 	scanner := bufio.NewScanner(conn)
 	for scanner.Scan() {
-		fmt.Printf("[%s] %s\n", address, scanner.Text())
+		jsonData := scanner.Text()
+
+		var priceData models.PriceData
+
+		err := json.Unmarshal([]byte(jsonData), &priceData)
+		if err != nil {
+			fmt.Printf("Error parsing JSON: %v\n", err)
+			continue
+		}
+		fmt.Printf("[%s] Symbol: %s, Price: %.2f\n", address, priceData.Symbol, priceData.Price)
 	}
 }

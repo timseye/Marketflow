@@ -1,10 +1,8 @@
 package models
 
-import "time"
-
 type PriceData struct {
-	Symbol    string
-	Price     float64
-	Pair      string
-	Timestamp time.Time
+	Symbol    string  `json:"symbol"`
+	Price     float64 `json:"price"`
+	Pair      string  `json:"pair"`
+	Timestamp int64   `json:"timestamp"`
 }

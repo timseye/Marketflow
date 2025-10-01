@@ -2,8 +2,9 @@ package ports
 
 import (
 	"context"
-	"marketflow/internal/domain/models"
 	"time"
+
+	"marketflow/internal/domain/models"
 )
 
 type CacheRepository interface {

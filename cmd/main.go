@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -73,7 +74,15 @@ func main() {
 	coinbase := exchange.NewCoinbaseAdapter(pairs)
 	go coinbase.Start(ctx, handler)
 
-	// TODO: Start HTTP server with cfg.Server
+	go func() {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"status":"healthy","exchanges":3}`)
+		})
+		log.Fatal(http.ListenAndServe(cfg.Server.GetAddr(), mux))
+	}()
+
 	// TODO: Initialize Redis with cfg.Redis
 	// TODO: Initialize PostgreSQL with cfg.Postgres
 	// TODO: Start test exchanges if mode is test
@@ -90,12 +99,13 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("Usage:")
-	fmt.Println("  marketflow [--port <N>] [--config <path>]")
-	fmt.Println("  marketflow --help")
-	fmt.Println()
-	fmt.Println("Options:")
-	fmt.Println("  --port N        Port number (overrides config)")
-	fmt.Println("  --config PATH   Path to config file (default: config.json)")
-	fmt.Println("  --help          Show this help message")
+	fmt.Print(`Usage:
+  marketflow [--port <N>] [--config <path>]
+  marketflow --help
+
+Options:
+  --port N        Port number (overrides config)
+  --config PATH   Path to config file (default: config.json)
+  --help          Show this help message
+`)
 }

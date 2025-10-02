@@ -1,0 +1,78 @@
+{
+  "redis": {
+    "host": "localhost",
+    "port": 6379,
+    "password": "",
+    "db": 0,
+    "ttl": 60
+  },
+  "postgres": {
+    "host": "localhost",
+    "port": 5432,
+    "user": "marketflow",
+    "password": "marketflow",
+    "database": "marketflow"
+  },
+  "exchanges": [
+    {
+      "name": "binance",
+      "type": "live",
+      "host": "",
+      "port": 0,
+      "workers": 5
+    },
+    {
+      "name": "bybit",
+      "type": "live",
+      "host": "",
+      "port": 0,
+      "workers": 5
+    },
+    {
+      "name": "coinbase",
+      "type": "live",
+      "host": "",
+      "port": 0,
+      "workers": 5
+    },
+    {
+      "name": "test1",
+      "type": "test",
+      "host": "127.0.0.1",
+      "port": 40101,
+      "workers": 5
+    },
+    {
+      "name": "test2",
+      "type": "test",
+      "host": "127.0.0.1",
+      "port": 40102,
+      "workers": 5
+    },
+    {
+      "name": "test3",
+      "type": "test",
+      "host": "127.0.0.1",
+      "port": 40103,
+      "workers": 5
+    }
+  ],
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080,
+    "read_timeout": 10000000000,
+    "write_timeout": 10000000000
+  },
+  "logging": {
+    "level": "info",
+    "format": "text"
+  },
+  "test_mode": {
+    "enabled": false,
+    "generators": [
+      {"host": "127.0.0.1", "port": 40101},
+      {"host": "127.0.0.1", "port": 40102},
+      {"host": "127.0.0.1", "port": 40103}
+    ]
+  }
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -11,18 +12,40 @@ import (
 
 	"marketflow/internal/adapters/exchange"
 	"marketflow/internal/domain/models"
+	"marketflow/internal/infrastructure/config"
 )
 
 func main() {
 	// Parse flags
-	testMode := flag.Bool("test", false, "Run in test mode with mock exchanges")
+	var (
+		configPath = flag.String("config", "config.json", "Path to configuration file")
+		port       = flag.Int("port", 0, "Server port (overrides config)")
+		showHelp   = flag.Bool("help", false, "Show usage information")
+	)
 	flag.Parse()
 
-	// Determine mode
-	mode := models.ModeLive
-	if *testMode {
-		mode = models.ModeTest
+	// Show help
+	if *showHelp {
+		printUsage()
+		os.Exit(0)
 	}
+
+	// Load configuration
+	cfg, err := config.LoadConfig(*configPath)
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+		os.Exit(1)
+	}
+
+	// Override port if specified
+	if *port > 0 {
+		cfg.Server.Port = *port
+	}
+
+	log.Printf("Configuration loaded successfully")
+	log.Printf("Server will listen on %s", cfg.Server.GetAddr())
+	log.Printf("PostgreSQL: %s:%d/%s", cfg.Postgres.Host, cfg.Postgres.Port, cfg.Postgres.Database)
+	log.Printf("Test mode: %v", cfg.IsTestModeEnabled())
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -39,27 +62,40 @@ func main() {
 		)
 	}
 
-	switch mode {
-	case models.ModeTest:
-		log.Println("Mode: test")
-		// TODO: start mock exchange servers when implemented
+	// Start live exchanges (for now, hardcoded - will be configurable later)
+	log.Println("Starting live exchanges...")
+	binance := exchange.NewBinanceAdapter(pairs)
+	go binance.Start(ctx, handler)
 
-	case models.ModeLive:
-		log.Println("Mode: live")
-		binance := exchange.NewBinanceAdapter(pairs)
-		go binance.Start(ctx, handler)
+	bybit := exchange.NewBybitAdapter(pairs)
+	go bybit.Start(ctx, handler)
 
-		bybit := exchange.NewBybitAdapter(pairs)
-		go bybit.Start(ctx, handler)
+	coinbase := exchange.NewCoinbaseAdapter(pairs)
+	go coinbase.Start(ctx, handler)
 
-		coinbase := exchange.NewCoinbaseAdapter(pairs)
-		go coinbase.Start(ctx, handler)
-	}
+	// TODO: Start HTTP server with cfg.Server
+	// TODO: Initialize Redis with cfg.Redis
+	// TODO: Initialize PostgreSQL with cfg.Postgres
+	// TODO: Start test exchanges if mode is test
 
+	// Graceful shutdown
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	<-sigChan
 
+	log.Println("Shutting down gracefully...")
 	cancel()
 	time.Sleep(2 * time.Second)
+	log.Println("Shutdown complete")
+}
+
+func printUsage() {
+	fmt.Println("Usage:")
+	fmt.Println("  marketflow [--port <N>] [--config <path>]")
+	fmt.Println("  marketflow --help")
+	fmt.Println()
+	fmt.Println("Options:")
+	fmt.Println("  --port N        Port number (overrides config)")
+	fmt.Println("  --config PATH   Path to config file (default: config.json)")
+	fmt.Println("  --help          Show this help message")
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"os"
 	"os/signal"
@@ -9,55 +10,56 @@ import (
 	"time"
 
 	"marketflow/internal/adapters/exchange"
-	"marketflow/internal/adapters/web"
 	"marketflow/internal/domain/models"
 )
 
 func main() {
-	// Create context with cancellation
+	// Parse flags
+	testMode := flag.Bool("test", false, "Run in test mode with mock exchanges")
+	flag.Parse()
+
+	// Determine mode
+	mode := models.ModeLive
+	if *testMode {
+		mode = models.ModeTest
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Define trading pairs to track
-	pairs := []models.TradingPair{
-		models.PairBTCUSDT,
-		models.PairETHUSDT,
+	// All 5 required trading pairs
+	pairs := models.AllTradingPairs()
+
+	handler := func(price models.PriceData) {
+		log.Printf("[PRICE] %s on %s: $%.2f (volume: %.4f)",
+			price.Symbol,
+			price.Exchange,
+			price.Price,
+			price.Volume,
+		)
 	}
 
-	// Create Binance adapter
-	binance := exchange.NewBinanceAdapter(pairs)
+	switch mode {
+	case models.ModeTest:
+		log.Println("Mode: test")
+		// TODO: start mock exchange servers when implemented
 
-	// Start listening in a goroutine
-	go func() {
-		err := binance.Start(ctx, func(price models.PriceData) {
-			// This handler is called for each price update
-			log.Printf("[PRICE] %s on %s: $%.2f (volume: %.4f) at %d",
-				price.Symbol,
-				price.Exchange,
-				price.Price,
-				price.Volume,
-				price.Timestamp,
-			)
-		})
-		if err != nil {
-			log.Printf("Binance stopped: %v", err)
-		}
-	}()
+	case models.ModeLive:
+		log.Println("Mode: live")
+		binance := exchange.NewBinanceAdapter(pairs)
+		go binance.Start(ctx, handler)
 
-	adresses := []string{"localhost:40101", "localhost:40102", "localhost:40103"}
-	for _, addr := range adresses {
-		go web.HandleConnection(addr)
+		bybit := exchange.NewBybitAdapter(pairs)
+		go bybit.Start(ctx, handler)
+
+		coinbase := exchange.NewCoinbaseAdapter(pairs)
+		go coinbase.Start(ctx, handler)
 	}
 
-	// Wait for interrupt signal (Ctrl+C)
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	<-sigChan
 
-	log.Println("Shutting down gracefully...")
-	cancel() // Cancel context → stops adapter
-
-	// Give time for cleanup
+	cancel()
 	time.Sleep(2 * time.Second)
-	log.Println("Shutdown complete")
 }

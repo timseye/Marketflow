@@ -13,7 +13,6 @@ type ExchangeHealth struct {
 	Status    HealthStatus
 	CheckedAt time.Time
 }
-
 type HealthStatus string
 
 const (

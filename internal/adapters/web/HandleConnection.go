@@ -1,4 +1,4 @@
-package exchange
+package web
 
 import (
 	"bufio"

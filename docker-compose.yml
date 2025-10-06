@@ -1,6 +1,27 @@
 version: '3.8'
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: marketflow-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: marketflow-postgres
+    environment:
+      POSTGRES_USER: marketflow
+      POSTGRES_PASSWORD: marketflow
+      POSTGRES_DB: marketflow
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
   exchange1:
     image: exchange1:latest
     container_name: exchange1
@@ -21,3 +42,6 @@ services:
     ports:
       - "40103:40103"
     restart: unless-stopped
+
+volumes:
+  postgres_data:

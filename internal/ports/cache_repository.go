@@ -17,7 +17,7 @@ type CacheRepository interface {
 	GetLatestPrice(ctx context.Context, exchange models.Exchange, pair models.TradingPair) (*models.PriceData, error)
 
 	// Get latest prices from ALL exchanges for a pair
-	// Returns map: {Binance: PriceData, Bybit: PriceData, ...}
+	// Returns map: {Exchange1: PriceData, Exchange2: PriceData, ...}
 	GetAllLatestPrices(ctx context.Context, pair models.TradingPair) (map[models.Exchange]models.PriceData, error)
 
 	// Store calculated market stats

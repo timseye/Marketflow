@@ -2,18 +2,18 @@ package models
 
 import "time"
 
-// Exchange represents the exchange name (binance, bybit, coinbase)
+// Exchange represents the exchange name (exchange1, exchange2, exchange3)
 type Exchange string
 
 const (
-	ExchangeBinance  Exchange = "binance"
-	ExchangeBybit    Exchange = "bybit"
-	ExchangeCoinbase Exchange = "coinbase"
+	Exchange1 Exchange = "exchange1"
+	Exchange2 Exchange = "exchange2"
+	Exchange3 Exchange = "exchange3"
 )
 
 func (e Exchange) IsValid() bool {
 	switch e {
-	case ExchangeBinance, ExchangeBybit, ExchangeCoinbase:
+	case Exchange1, Exchange2, Exchange3:
 		return true
 	default:
 		return false

@@ -15,24 +15,24 @@
   },
   "exchanges": [
     {
-      "name": "binance",
+      "name": "exchange1",
       "type": "live",
-      "host": "",
-      "port": 0,
+      "host": "127.0.0.1",
+      "port": 40101,
       "workers": 5
     },
     {
-      "name": "bybit",
+      "name": "exchange2",
       "type": "live",
-      "host": "",
-      "port": 0,
+      "host": "127.0.0.1",
+      "port": 40102,
       "workers": 5
     },
     {
-      "name": "coinbase",
+      "name": "exchange3",
       "type": "live",
-      "host": "",
-      "port": 0,
+      "host": "127.0.0.1",
+      "port": 40103,
       "workers": 5
     },
     {

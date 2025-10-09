@@ -63,16 +63,13 @@ func main() {
 		)
 	}
 
-	// Start live exchanges (for now, hardcoded - will be configurable later)
-	log.Println("Starting live exchanges...")
-	binance := exchanges.NewBinanceAdapter(pairs)
-	go binance.Start(ctx, handler)
-
-	bybit := exchanges.NewBybitAdapter(pairs)
-	go bybit.Start(ctx, handler)
-
-	coinbase := exchanges.NewCoinbaseAdapter(pairs)
-	go coinbase.Start(ctx, handler)
+	log.Println("Starting unified exchange listener...")
+	unifiedAdapter := exchanges.CreateLiveAdapter(pairs)
+	go func() {
+		if err := unifiedAdapter.Start(ctx, handler); err != nil {
+			log.Printf("Unified exchange adapter error: %v", err)
+		}
+	}()
 
 	go func() {
 		mux := http.NewServeMux()

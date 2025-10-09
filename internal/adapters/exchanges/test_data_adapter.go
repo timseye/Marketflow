@@ -1,0 +1,80 @@
+package exchanges
+
+import (
+	"context"
+	"math/rand"
+	"time"
+
+	"marketflow/internal/domain/models"
+	"marketflow/internal/ports"
+)
+
+// TestDataAdapter generates simulated trading data for testing purposes
+type TestDataAdapter struct {
+	pairs      []models.TradingPair
+	exchange   models.Exchange
+	basePrice  map[models.TradingPair]float64
+	volatility float64
+}
+
+var _ ports.ExchangeListener = (*TestDataAdapter)(nil)
+
+// NewTestDataAdapter creates a new test data generator
+func NewTestDataAdapter(exchange models.Exchange, pairs []models.TradingPair) *TestDataAdapter {
+	basePrices := map[models.TradingPair]float64{
+		models.PairBTCUSDT:  100000.0,
+		models.PairETHUSDT:  3000.0,
+		models.PairSOLUSDT:  200.0,
+		models.PairDOGEUSDT: 0.30,
+		models.PairTONUSDT:  4.0,
+	}
+
+	return &TestDataAdapter{
+		pairs:      pairs,
+		exchange:   exchange,
+		basePrice:  basePrices,
+		volatility: 0.02,
+	}
+}
+
+// Start implements ports.ExchangeListener
+func (t *TestDataAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			for _, pair := range t.pairs {
+				priceData := t.generatePriceData(pair)
+				handler(priceData)
+			}
+		}
+	}
+}
+
+// generatePriceData creates simulated price data with realistic price movements
+func (t *TestDataAdapter) generatePriceData(pair models.TradingPair) models.PriceData {
+	basePrice := t.basePrice[pair]
+
+	change := rand.NormFloat64() * t.volatility * basePrice
+	newPrice := basePrice + change
+
+	if newPrice <= 0 {
+		newPrice = basePrice * 0.01
+	}
+
+	t.basePrice[pair] = newPrice
+
+	volume := 0.1 + rand.Float64()*9.9
+
+	return models.PriceData{
+		Exchange:  t.exchange,
+		Symbol:    string(pair),
+		Price:     newPrice,
+		Volume:    volume,
+		Timestamp: time.Now().Unix(),
+	}
+}

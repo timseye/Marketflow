@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"marketflow/internal/adapters/exchange"
+	"marketflow/internal/adapters/exchanges"
 	"marketflow/internal/domain/models"
 	"marketflow/internal/infrastructure/config"
 )
@@ -65,13 +65,13 @@ func main() {
 
 	// Start live exchanges (for now, hardcoded - will be configurable later)
 	log.Println("Starting live exchanges...")
-	binance := exchange.NewBinanceAdapter(pairs)
+	binance := exchanges.NewBinanceAdapter(pairs)
 	go binance.Start(ctx, handler)
 
-	bybit := exchange.NewBybitAdapter(pairs)
+	bybit := exchanges.NewBybitAdapter(pairs)
 	go bybit.Start(ctx, handler)
 
-	coinbase := exchange.NewCoinbaseAdapter(pairs)
+	coinbase := exchanges.NewCoinbaseAdapter(pairs)
 	go coinbase.Start(ctx, handler)
 
 	go func() {

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"marketflow/internal/domain/models"
-	"marketflow/internal/domain/ports"
+	"marketflow/internal/ports"
 
 	"github.com/gorilla/websocket"
 )

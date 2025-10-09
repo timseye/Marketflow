@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"marketflow/internal/domain/models"
-	"marketflow/internal/domain/ports"
+	"marketflow/internal/ports"
 
 	"github.com/redis/go-redis/v9"
 )

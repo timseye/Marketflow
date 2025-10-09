@@ -1,0 +1,9 @@
+.vscode
+exchange
+
+marketflow
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib

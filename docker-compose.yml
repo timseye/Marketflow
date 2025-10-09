@@ -23,25 +23,56 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   exchange1:
-    image: exchange1:latest
-    container_name: exchange1
+    image: exchange1-amd64:latest
+    container_name: marketflow-exchange1
     ports:
       - "40101:40101"
     restart: unless-stopped
+    networks:
+      - marketflow-network
 
   exchange2:
-    image: exchange2:latest
-    container_name: exchange2
+    image: exchange2-amd64:latest
+    container_name: marketflow-exchange2
     ports:
       - "40102:40102"
     restart: unless-stopped
+    networks:
+      - marketflow-network
 
   exchange3:
-    image: exchange3:latest
-    container_name: exchange3
+    image: exchange3-amd64:latest
+    container_name: marketflow-exchange3
     ports:
       - "40103:40103"
     restart: unless-stopped
+    networks:
+      - marketflow-network
+
+  marketflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: marketflow-app
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redis
+      - postgres
+      - exchange1
+      - exchange2
+      - exchange3
+    environment:
+      - CONFIG_PATH=/app/config.json
+    volumes:
+      - ./config.json:/app/config.json:ro
+    networks:
+      - marketflow-network
+    restart: unless-stopped
+
+networks:
+  marketflow-network:
+    driver: bridge
 
 volumes:
   postgres_data:

@@ -4,16 +4,15 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"marketflow/internal/adapters/exchanges"
 	"marketflow/internal/domain/models"
-	"marketflow/internal/infrastructure/config"
+	"marketflow/pkg/config"
+	"marketflow/pkg/graceful"
+	"marketflow/pkg/logger"
 )
 
 func main() {
@@ -34,19 +33,22 @@ func main() {
 	// Load configuration
 	cfg, err := config.LoadConfig(*configPath)
 	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
-		os.Exit(1)
+		logger.Fatal("Failed to load config", "error", err)
 	}
+
+	// set logger config
+	logger.SetLevel(cfg.Logging.Level)
+	logger.SetFormat(cfg.Logging.Format)
 
 	// Override port if specified
 	if *port > 0 {
 		cfg.Server.Port = *port
 	}
 
-	log.Printf("Configuration loaded successfully")
-	log.Printf("Server will listen on %s", cfg.Server.GetAddr())
-	log.Printf("PostgreSQL: %s:%d/%s", cfg.Postgres.Host, cfg.Postgres.Port, cfg.Postgres.Database)
-	log.Printf("Test mode: %v", cfg.IsTestModeEnabled())
+	logger.Info("Configuration loaded successfully")
+	logger.Info("Server will listen on", "address", cfg.GetServerAddr())
+	logger.Info("PostgreSQL configured", "host", cfg.Postgres.Host, "port", cfg.Postgres.Port, "database", cfg.Postgres.Database)
+	logger.Info("Test mode", "enabled", cfg.IsTestModeEnabled())
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -55,19 +57,19 @@ func main() {
 	pairs := models.AllTradingPairs()
 
 	handler := func(price models.PriceData) {
-		log.Printf("[PRICE] %s on %s: $%.2f (volume: %.4f)",
-			price.Symbol,
-			price.Exchange,
-			price.Price,
-			price.Volume,
+		logger.Info("Price update received",
+			"symbol", price.Symbol,
+			"exchange", price.Exchange,
+			"price", price.Price,
+			"volume", price.Volume,
 		)
 	}
 
-	log.Println("Starting unified exchange listener...")
+	logger.Info("Starting unified exchange listener...")
 	unifiedAdapter := exchanges.CreateLiveAdapter(pairs)
 	go func() {
 		if err := unifiedAdapter.Start(ctx, handler); err != nil {
-			log.Printf("Unified exchange adapter error: %v", err)
+			logger.Error("Unified exchange adapter error", "error", err)
 		}
 	}()
 
@@ -77,32 +79,34 @@ func main() {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprintf(w, `{"status":"healthy","exchanges":3}`)
 		})
-		log.Fatal(http.ListenAndServe(cfg.Server.GetAddr(), mux))
+		if err := http.ListenAndServe(cfg.GetServerAddr(), mux); err != nil {
+			logger.Fatal("HTTP server error", "error", err)
+		}
 	}()
 
 	// TODO: Initialize Redis with cfg.Redis
 	// TODO: Initialize PostgreSQL with cfg.Postgres
 	// TODO: Start test exchanges if mode is test
 
-	// Graceful shutdown
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	<-sigChan
+	// Setup graceful shutdown
+	shutdown := graceful.New(5 * time.Second)
 
-	log.Println("Shutting down gracefully...")
-	cancel()
-	time.Sleep(2 * time.Second)
-	log.Println("Shutdown complete")
+	// Register cleanup functions
+	shutdown.Register(func() error {
+		logger.Info("Canceling context...")
+		cancel()
+		return nil
+	})
+	shutdown.Wait()
 }
 
 func printUsage() {
 	fmt.Print(`Usage:
-  marketflow [--port <N>] [--config <path>]
+  marketflow [--port <N>]
   marketflow --help
 
 Options:
   --port N        Port number (overrides config)
-  --config PATH   Path to config file (default: config.json)
   --help          Show this help message
 `)
 }

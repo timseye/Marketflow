@@ -1,10 +1,7 @@
 {
-  "redis": {
+  "server": {
     "host": "localhost",
-    "port": 6379,
-    "password": "",
-    "db": 0,
-    "ttl": 60
+    "port": 8080
   },
   "postgres": {
     "host": "localhost",
@@ -13,66 +10,37 @@
     "password": "marketflow",
     "database": "marketflow"
   },
-  "exchanges": [
-    {
-      "name": "exchange1",
-      "type": "live",
-      "host": "127.0.0.1",
-      "port": 40101,
-      "workers": 5
-    },
-    {
-      "name": "exchange2",
-      "type": "live",
-      "host": "127.0.0.1",
-      "port": 40102,
-      "workers": 5
-    },
-    {
-      "name": "exchange3",
-      "type": "live",
-      "host": "127.0.0.1",
-      "port": 40103,
-      "workers": 5
-    },
-    {
-      "name": "test1",
-      "type": "test",
-      "host": "127.0.0.1",
-      "port": 40101,
-      "workers": 5
-    },
-    {
-      "name": "test2",
-      "type": "test",
-      "host": "127.0.0.1",
-      "port": 40102,
-      "workers": 5
-    },
-    {
-      "name": "test3",
-      "type": "test",
-      "host": "127.0.0.1",
-      "port": 40103,
-      "workers": 5
+  "redis": {
+    "host": "localhost",
+    "port": 6379,
+    "password": ""
+  },
+  "test_mode": {
+    "enabled": false,
+    "test_generator": {
+      "host": "localhost",
+      "port": 40100
     }
-  ],
-  "server": {
-    "host": "0.0.0.0",
-    "port": 8080,
-    "read_timeout": 10000000000,
-    "write_timeout": 10000000000
   },
   "logging": {
     "level": "info",
     "format": "text"
   },
-  "test_mode": {
-    "enabled": false,
-    "generators": [
-      {"host": "127.0.0.1", "port": 40101},
-      {"host": "127.0.0.1", "port": 40102},
-      {"host": "127.0.0.1", "port": 40103}
-    ]
-  }
+  "exchanges": [
+    {
+      "name": "exchange1",
+      "host": "127.0.0.1",
+      "port": 40101
+    },
+    {
+      "name": "exchange2",
+      "host": "127.0.0.1",
+      "port": 40102
+    },
+    {
+      "name": "exchange3",
+      "host": "127.0.0.1",
+      "port": 40103
+    }
+  ]
 }

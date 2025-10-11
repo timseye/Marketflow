@@ -1,8 +1,7 @@
-package ports
+package outbound
 
 import (
 	"context"
-
 	"marketflow/internal/domain/models"
 )
 

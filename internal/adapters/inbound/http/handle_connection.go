@@ -1,12 +1,11 @@
-package web
+package http
 
 import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"net"
-
 	"marketflow/internal/domain/models"
+	"net"
 )
 
 func HandleConnection(address string) {

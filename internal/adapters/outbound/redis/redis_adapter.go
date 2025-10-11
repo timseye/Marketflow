@@ -1,4 +1,4 @@
-package cache
+package redis
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"marketflow/internal/domain/models"
-	"marketflow/internal/ports"
+	"marketflow/internal/ports/outbound"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -16,7 +16,7 @@ type RedisAdapter struct {
 	client *redis.Client
 }
 
-var _ ports.CacheRepository = (*RedisAdapter)(nil)
+var _ outbound.CacheRepository = (*RedisAdapter)(nil)
 
 func NewRedisAdapter(addr string) *RedisAdapter {
 	client := redis.NewClient(&redis.Options{

@@ -8,11 +8,11 @@ import (
 	"os"
 	"time"
 
-	"marketflow/internal/adapters/exchanges"
+	"marketflow/internal/adapters/outbound/exchange"
 	"marketflow/internal/domain/models"
 	"marketflow/pkg/config"
-	"marketflow/pkg/graceful"
 	"marketflow/pkg/logger"
+	"marketflow/pkg/shutdown"
 )
 
 func main() {
@@ -66,7 +66,7 @@ func main() {
 	}
 
 	logger.Info("Starting unified exchange listener...")
-	unifiedAdapter := exchanges.CreateLiveAdapter(pairs)
+	unifiedAdapter := exchange.CreateLiveAdapter(pairs)
 	go func() {
 		if err := unifiedAdapter.Start(ctx, handler); err != nil {
 			logger.Error("Unified exchange adapter error", "error", err)
@@ -89,15 +89,17 @@ func main() {
 	// TODO: Start test exchanges if mode is test
 
 	// Setup graceful shutdown
-	shutdown := graceful.New(5 * time.Second)
+	shutdownHandler := shutdown.New(5 * time.Second)
 
 	// Register cleanup functions
-	shutdown.Register(func() error {
+	shutdownHandler.Register(func() error {
 		logger.Info("Canceling context...")
 		cancel()
 		return nil
 	})
-	shutdown.Wait()
+
+	// Wait for shutdown signal
+	shutdownHandler.Wait()
 }
 
 func printUsage() {

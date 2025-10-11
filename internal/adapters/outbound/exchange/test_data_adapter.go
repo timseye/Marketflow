@@ -1,4 +1,4 @@
-package exchanges
+package exchange
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"marketflow/internal/domain/models"
-	"marketflow/internal/ports"
+	"marketflow/internal/ports/outbound"
 )
 
 // TestDataAdapter generates simulated trading data for testing purposes
@@ -17,7 +17,7 @@ type TestDataAdapter struct {
 	volatility float64
 }
 
-var _ ports.ExchangeListener = (*TestDataAdapter)(nil)
+var _ outbound.ExchangeListener = (*TestDataAdapter)(nil)
 
 // NewTestDataAdapter creates a new test data generator
 func NewTestDataAdapter(exchange models.Exchange, pairs []models.TradingPair) *TestDataAdapter {
@@ -37,7 +37,7 @@ func NewTestDataAdapter(exchange models.Exchange, pairs []models.TradingPair) *T
 	}
 }
 
-// Start implements ports.ExchangeListener
+// Start implements outbound.ExchangeListener
 func (t *TestDataAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()

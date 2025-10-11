@@ -1,4 +1,4 @@
-package exchanges
+package exchange
 
 import (
 	"bufio"
@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"marketflow/internal/domain/models"
-	"marketflow/internal/ports"
+	"marketflow/internal/ports/outbound"
 )
 
 // ExchangeConfig represents configuration for a single exchange
@@ -27,7 +27,7 @@ type UnifiedExchangeAdapter struct {
 	pairs   []models.TradingPair
 }
 
-var _ ports.ExchangeListener = (*UnifiedExchangeAdapter)(nil)
+var _ outbound.ExchangeListener = (*UnifiedExchangeAdapter)(nil)
 
 // NewUnifiedExchangeAdapter creates a new unified exchange adapter
 func NewUnifiedExchangeAdapter(pairs []models.TradingPair) *UnifiedExchangeAdapter {
@@ -61,7 +61,7 @@ type exchangeMessage struct {
 	Timestamp int64   `json:"timestamp"` // Unix timestamp in milliseconds
 }
 
-// Start implements ports.ExchangeListener - starts all exchange connections in separate goroutines
+// Start implements outbound.ExchangeListener - starts all exchange connections in separate goroutines
 func (u *UnifiedExchangeAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
 	var wg sync.WaitGroup
 	errChan := make(chan error, len(u.configs))

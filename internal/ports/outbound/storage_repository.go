@@ -23,6 +23,9 @@ type StorageRepository interface {
 	// Get latest prices from database (fallback when Redis is down)
 	GetLatestPrices(ctx context.Context, pair models.TradingPair) (map[models.Exchange]models.PriceData, error)
 
+	// Delete price data older than provided timestamp
+	DeletePriceDataBefore(ctx context.Context, cutoff time.Time) (int64, error)
+
 	// Health check
 	Ping(ctx context.Context) error
 }

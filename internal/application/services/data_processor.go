@@ -130,6 +130,11 @@ func (dp *DataProcessor) processItem(data models.PriceData, workerID int) {
 	if err := dp.cacheRepo.SetLatestPrice(dp.ctx, data.Exchange, pair, data); err != nil {
 		dp.logger.Error("Failed to cache price data", "error", err, "symbol", data.Symbol, "exchange", data.Exchange, "worker_id", workerID)
 	}
+
+	// Persist raw tick for historical queries/analytics
+	if err := dp.storageRepo.SavePriceData(dp.ctx, data); err != nil {
+		dp.logger.Error("Failed to persist price data", "error", err, "symbol", data.Symbol, "exchange", data.Exchange, "worker_id", workerID)
+	}
 	dp.priceAggregator.AddPriceData(data)
 
 	result := WorkerResult{

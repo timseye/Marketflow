@@ -213,6 +213,15 @@ func (r *Repository) GetLatestPrices(ctx context.Context, pair models.TradingPai
 	return result, nil
 }
 
+func (r *Repository) DeletePriceDataBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	commandTag, err := r.pool.Exec(ctx, `DELETE FROM price_ticks WHERE timestamp < $1`, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("failed to delete old price data: %w", err)
+	}
+
+	return commandTag.RowsAffected(), nil
+}
+
 func timestampFromMillis(ms int64) (time.Time, error) {
 	if ms <= 0 {
 		return time.Time{}, fmt.Errorf("timestamp must be > 0 (got %d)", ms)

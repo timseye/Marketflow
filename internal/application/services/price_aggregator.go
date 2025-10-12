@@ -110,6 +110,7 @@ type PriceAggregator struct {
 	cancel              context.CancelFunc
 	wg                  sync.WaitGroup
 	aggregationInterval time.Duration
+	cleanupThreshold    time.Duration
 }
 
 // NewPriceAggregator creates a new price aggregator
@@ -124,6 +125,7 @@ func NewPriceAggregator(logger *slog.Logger, storageRepo outbound.StorageReposit
 		ctx:                 ctx,
 		cancel:              cancel,
 		aggregationInterval: 1 * time.Minute,
+		cleanupThreshold:    2 * time.Minute,
 	}
 }
 
@@ -255,4 +257,20 @@ func (pa *PriceAggregator) performAggregation() {
 	}
 
 	pa.logger.Info("Price aggregation completed", "total_processed", totalProcessed, "symbols", len(windowStats))
+
+	pa.cleanupStalePriceData()
+}
+
+func (pa *PriceAggregator) cleanupStalePriceData() {
+	cutoff := time.Now().Add(-pa.cleanupThreshold)
+
+	deleted, err := pa.storageRepo.DeletePriceDataBefore(pa.ctx, cutoff)
+	if err != nil {
+		pa.logger.Error("Failed to cleanup old price data", "error", err, "cutoff", cutoff)
+		return
+	}
+
+	if deleted > 0 {
+		pa.logger.Info("Cleaned up stale price data", "rows_deleted", deleted, "cutoff", cutoff)
+	}
 }

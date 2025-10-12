@@ -16,6 +16,7 @@ type Distributor struct {
 	priceAggregator *PriceAggregator
 	modeManager     *ModeManager
 	healthChecker   *HealthChecker
+	marketService   *MarketService
 	cacheRepo       outbound.CacheRepository
 	storageRepo     outbound.StorageRepository
 	tradingPairs    []models.TradingPair
@@ -31,6 +32,7 @@ func NewDistributor(logger *slog.Logger, cacheRepo outbound.CacheRepository, sto
 
 	priceAggregator := NewPriceAggregator(logger.With("component", "price_aggregator"), storageRepo)
 	dataProcessor := NewDataProcessor(logger.With("component", "data_processor"), cacheRepo, storageRepo, priceAggregator)
+	marketService := NewMarketService(cacheRepo, storageRepo)
 
 	modeManager := NewModeManager(
 		logger.With("component", "mode_manager"),
@@ -50,6 +52,7 @@ func NewDistributor(logger *slog.Logger, cacheRepo outbound.CacheRepository, sto
 		priceAggregator: priceAggregator,
 		modeManager:     modeManager,
 		healthChecker:   healthChecker,
+		marketService:   marketService,
 		cacheRepo:       cacheRepo,
 		storageRepo:     storageRepo,
 		tradingPairs:    tradingPairs,
@@ -142,6 +145,11 @@ func (d *Distributor) GetHealthChecker() *HealthChecker {
 // GetModeManager returns the mode manager
 func (d *Distributor) GetModeManager() *ModeManager {
 	return d.modeManager
+}
+
+// GetMarketService returns the market read/query service
+func (d *Distributor) GetMarketService() *MarketService {
+	return d.marketService
 }
 
 // GetStatus returns the current system status

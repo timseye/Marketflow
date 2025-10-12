@@ -17,15 +17,17 @@ type Server struct {
 	healthChecker *services.HealthChecker
 	modeManager   *services.ModeManager
 	distributor   *services.Distributor
+	market        *services.MarketService
 }
 
 // NewServer creates a new HTTP server
-func NewServer(logger *slog.Logger, addr string, healthChecker *services.HealthChecker, modeManager *services.ModeManager, distributor *services.Distributor) *Server {
+func NewServer(logger *slog.Logger, addr string, healthChecker *services.HealthChecker, modeManager *services.ModeManager, distributor *services.Distributor, market *services.MarketService) *Server {
 	s := &Server{
 		logger:        logger,
 		healthChecker: healthChecker,
 		modeManager:   modeManager,
 		distributor:   distributor,
+		market:        market,
 	}
 
 	mux := http.NewServeMux()
@@ -76,6 +78,10 @@ func (s *Server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /mode/live", s.HandleSwitchToLive)
 
 	mux.HandleFunc("GET /status", s.HandleStatus)
+
+	// Price query endpoints
+	mux.HandleFunc("GET /prices/latest", s.HandleGetLatestPrice)
+	mux.HandleFunc("GET /prices/summary", s.HandleGetPriceSummary)
 }
 
 // loggingMiddleware logs HTTP requests

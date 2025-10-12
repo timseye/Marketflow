@@ -86,6 +86,7 @@ func main() {
 		distributor.GetHealthChecker(),
 		distributor.GetModeManager(),
 		distributor,
+		distributor.GetMarketService(),
 	)
 
 	if err := distributor.Start(); err != nil {

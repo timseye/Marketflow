@@ -183,6 +183,7 @@ func (mm *ModeManager) stopCurrentListeners() error {
 	mm.cancel()
 	mm.ctx, mm.cancel = context.WithCancel(context.Background())
 	mm.currentListeners = nil
+	mm.testGenerator = nil
 
 	mm.logger.Info("All listeners stopped")
 	return nil

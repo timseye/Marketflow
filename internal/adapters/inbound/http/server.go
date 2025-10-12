@@ -80,7 +80,14 @@ func (s *Server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /status", s.HandleStatus)
 
 	// Price query endpoints
-	mux.HandleFunc("GET /prices/latest", s.HandleGetLatestPrice)
+	mux.HandleFunc("GET /prices/latest/{exchange}/{symbol}", s.HandleLatestPriceByExchange)
+	mux.HandleFunc("GET /prices/latest/{symbol}", s.HandleLatestPriceBySymbol)
+	mux.HandleFunc("GET /prices/highest/{exchange}/{symbol}", s.HandleHighestPriceByExchange)
+	mux.HandleFunc("GET /prices/highest/{symbol}", s.HandleHighestPriceBySymbol)
+	mux.HandleFunc("GET /prices/lowest/{exchange}/{symbol}", s.HandleLowestPriceByExchange)
+	mux.HandleFunc("GET /prices/lowest/{symbol}", s.HandleLowestPriceBySymbol)
+	mux.HandleFunc("GET /prices/average/{exchange}/{symbol}", s.HandleAveragePriceByExchange)
+	mux.HandleFunc("GET /prices/average/{symbol}", s.HandleAveragePriceBySymbol)
 	mux.HandleFunc("GET /prices/summary", s.HandleGetPriceSummary)
 }
 

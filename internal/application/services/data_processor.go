@@ -27,8 +27,13 @@ type DataProcessor struct {
 	bufferSize       int
 	inputChan        chan models.PriceData
 	resultChan       chan WorkerResult
+	batchChan        chan models.PriceData
+	batchSize        int
+	batchInterval    time.Duration
 	ctx              context.Context
 	cancel           context.CancelFunc
+	workerWG         sync.WaitGroup
+	batchWG          sync.WaitGroup
 	wg               sync.WaitGroup
 }
 
@@ -45,6 +50,9 @@ func NewDataProcessor(logger *slog.Logger, cacheRepo outbound.CacheRepository, s
 		bufferSize:       1000,
 		inputChan:        make(chan models.PriceData, 1000),
 		resultChan:       make(chan WorkerResult, 1000),
+		batchChan:        make(chan models.PriceData, 1000),
+		batchSize:        100,
+		batchInterval:    500 * time.Millisecond,
 		ctx:              ctx,
 		cancel:           cancel,
 	}
@@ -54,12 +62,16 @@ func NewDataProcessor(logger *slog.Logger, cacheRepo outbound.CacheRepository, s
 func (dp *DataProcessor) Start() {
 	dp.logger.Info("Starting data processor with worker pools",
 		"workers_per_source", dp.workersPerSource,
-		"buffer_size", dp.bufferSize)
+		"buffer_size", dp.bufferSize,
+		"batch_size", dp.batchSize,
+		"batch_interval", dp.batchInterval)
 
 	// Start fan-out workers
 	dp.startWorkerPool()
 	// Start fan-in aggregator
 	dp.startResultAggregator()
+	// Start batch writer for persistent storage
+	dp.startBatchWriter()
 
 	dp.priceAggregator.Start()
 
@@ -72,6 +84,10 @@ func (dp *DataProcessor) Stop() {
 
 	dp.cancel()
 	close(dp.inputChan)
+	dp.workerWG.Wait()
+	close(dp.batchChan)
+	dp.batchWG.Wait()
+	close(dp.resultChan)
 	dp.wg.Wait()
 	dp.priceAggregator.Stop()
 
@@ -94,7 +110,7 @@ func (dp *DataProcessor) startWorkerPool() {
 	totalWorkers := dp.workersPerSource * 3
 
 	for i := 0; i < totalWorkers; i++ {
-		dp.wg.Add(1)
+		dp.workerWG.Add(1)
 		go dp.worker(i)
 	}
 
@@ -103,7 +119,7 @@ func (dp *DataProcessor) startWorkerPool() {
 
 // worker processes individual price data points
 func (dp *DataProcessor) worker(workerID int) {
-	defer dp.wg.Done()
+	defer dp.workerWG.Done()
 	dp.logger.Info("Worker started", "worker_id", workerID)
 
 	for {
@@ -131,10 +147,8 @@ func (dp *DataProcessor) processItem(data models.PriceData, workerID int) {
 		dp.logger.Error("Failed to cache price data", "error", err, "symbol", data.Symbol, "exchange", data.Exchange, "worker_id", workerID)
 	}
 
-	// Persist raw tick for historical queries/analytics
-	if err := dp.storageRepo.SavePriceData(dp.ctx, data); err != nil {
-		dp.logger.Error("Failed to persist price data", "error", err, "symbol", data.Symbol, "exchange", data.Exchange, "worker_id", workerID)
-	}
+	// Persist raw tick for historical queries/analytics via batcher
+	dp.enqueueForBatch(data)
 	dp.priceAggregator.AddPriceData(data)
 
 	result := WorkerResult{
@@ -153,6 +167,89 @@ func (dp *DataProcessor) processItem(data models.PriceData, workerID int) {
 
 	processingTime := time.Since(start)
 	dp.logger.Info("Data processed", "worker_id", workerID, "symbol", data.Symbol, "exchange", data.Exchange, "processing_time", processingTime)
+}
+
+func (dp *DataProcessor) enqueueForBatch(data models.PriceData) {
+	select {
+	case dp.batchChan <- data:
+	case <-dp.ctx.Done():
+		return
+	default:
+		dp.logger.Warn("Batch channel is full, persisting synchronously", "symbol", data.Symbol, "exchange", data.Exchange)
+		persistCtx := context.WithoutCancel(dp.ctx)
+		if err := dp.storageRepo.SavePriceData(persistCtx, data); err != nil {
+			dp.logger.Error("Failed to persist price data synchronously", "error", err, "symbol", data.Symbol, "exchange", data.Exchange)
+		}
+	}
+}
+
+func (dp *DataProcessor) startBatchWriter() {
+	dp.batchWG.Add(1)
+	go dp.batchWriter()
+}
+
+func (dp *DataProcessor) batchWriter() {
+	defer dp.batchWG.Done()
+
+	ticker := time.NewTicker(dp.batchInterval)
+	defer ticker.Stop()
+
+	batch := make([]models.PriceData, 0, dp.batchSize)
+	persistCtx := context.WithoutCancel(dp.ctx)
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+
+		if len(batch) == 1 {
+			if err := dp.storageRepo.SavePriceData(persistCtx, batch[0]); err != nil {
+				dp.logger.Error("Failed to persist single price data", "error", err, "symbol", batch[0].Symbol, "exchange", batch[0].Exchange)
+			}
+			batch = batch[:0]
+			return
+		}
+
+		if err := dp.storageRepo.SavePriceDataBatch(persistCtx, batch); err != nil {
+			dp.logger.Error("Failed to persist price data batch", "error", err, "batch_size", len(batch))
+			for _, item := range batch {
+				if err := dp.storageRepo.SavePriceData(persistCtx, item); err != nil {
+					dp.logger.Error("Failed to persist price data after batch error", "error", err, "symbol", item.Symbol, "exchange", item.Exchange)
+				}
+			}
+		}
+
+		batch = batch[:0]
+	}
+
+	for {
+		select {
+		case <-dp.ctx.Done():
+			for {
+				select {
+				case item, ok := <-dp.batchChan:
+					if !ok {
+						flush()
+						return
+					}
+					batch = append(batch, item)
+				default:
+					flush()
+					return
+				}
+			}
+		case item, ok := <-dp.batchChan:
+			if !ok {
+				flush()
+				return
+			}
+			batch = append(batch, item)
+			if len(batch) >= dp.batchSize {
+				flush()
+			}
+		case <-ticker.C:
+			flush()
+		}
+	}
 }
 
 // startResultAggregator starts fan-in

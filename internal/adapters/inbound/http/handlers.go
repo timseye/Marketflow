@@ -1,7 +1,7 @@
 package http
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -62,59 +62,207 @@ func (s *Server) HandleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, http.StatusOK)
 }
 
-// HandleGetLatestPrice handles GET /prices/latest?symbol=BTCUSDT[&exchange=exchange1]
-func (s *Server) HandleGetLatestPrice(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	symbol := q.Get("symbol")
+// HandleLatestPriceBySymbol handles GET /prices/latest/{symbol}
+func (s *Server) HandleLatestPriceBySymbol(w http.ResponseWriter, r *http.Request) {
+	symbol := r.PathValue("symbol")
 	if symbol == "" {
-		http.Error(w, "missing required query param: symbol", http.StatusBadRequest)
+		writeError(w, fmt.Errorf("missing symbol"), http.StatusBadRequest)
 		return
 	}
 
-	exchangeStr := q.Get("exchange")
-	ctx := r.Context()
-
-	var (
-		result models.PriceData
-		err    error
-	)
-
-	if exchangeStr != "" {
-		ex := models.Exchange(exchangeStr)
-		result, err = s.market.GetLatestPriceByExchange(ctx, symbol, ex)
-	} else {
-		result, err = s.market.GetLatestPrice(ctx, symbol)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
+	price, err := s.market.GetLatestPrice(r.Context(), symbol)
 	if err != nil {
-		s.logger.Error("Failed to get latest price", "error", err, "symbol", symbol, "exchange", exchangeStr)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		s.logger.Error("Failed to get latest price", "error", err, "symbol", symbol)
+		writeError(w, err, http.StatusBadRequest)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(result)
+
+	writeJSON(w, price, http.StatusOK)
 }
 
-// HandleGetPriceSummary handles GET /prices/summary?symbol=BTCUSDT[&exchange=exchange1][&period=1m]
+// HandleLatestPriceByExchange handles GET /prices/latest/{exchange}/{symbol}
+func (s *Server) HandleLatestPriceByExchange(w http.ResponseWriter, r *http.Request) {
+	exchangeStr := r.PathValue("exchange")
+	symbol := r.PathValue("symbol")
+	if exchangeStr == "" || symbol == "" {
+		writeError(w, fmt.Errorf("missing exchange or symbol"), http.StatusBadRequest)
+		return
+	}
+
+	exchange := models.Exchange(exchangeStr)
+	price, err := s.market.GetLatestPriceByExchange(r.Context(), symbol, exchange)
+	if err != nil {
+		s.logger.Error("Failed to get latest price by exchange", "error", err, "symbol", symbol, "exchange", exchangeStr)
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, price, http.StatusOK)
+}
+
+// HandleHighestPriceBySymbol handles GET /prices/highest/{symbol}
+func (s *Server) HandleHighestPriceBySymbol(w http.ResponseWriter, r *http.Request) {
+	symbol := r.PathValue("symbol")
+	if symbol == "" {
+		writeError(w, fmt.Errorf("missing symbol"), http.StatusBadRequest)
+		return
+	}
+
+	period, err := parsePeriodParam(r)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	value, svcErr := s.market.GetHighestPrice(r.Context(), symbol, period)
+	if svcErr != nil {
+		s.logger.Error("Failed to get highest price", "error", svcErr, "symbol", symbol, "period", period.String())
+		writeError(w, svcErr, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, metricResponse(symbol, nil, period, map[string]float64{"highest": value}), http.StatusOK)
+}
+
+// HandleHighestPriceByExchange handles GET /prices/highest/{exchange}/{symbol}
+func (s *Server) HandleHighestPriceByExchange(w http.ResponseWriter, r *http.Request) {
+	exchangeStr := r.PathValue("exchange")
+	symbol := r.PathValue("symbol")
+	if exchangeStr == "" || symbol == "" {
+		writeError(w, fmt.Errorf("missing exchange or symbol"), http.StatusBadRequest)
+		return
+	}
+
+	period, err := parsePeriodParam(r)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	exchange := models.Exchange(exchangeStr)
+	value, svcErr := s.market.GetHighestPriceByExchange(r.Context(), symbol, exchange, period)
+	if svcErr != nil {
+		s.logger.Error("Failed to get highest price by exchange", "error", svcErr, "symbol", symbol, "exchange", exchangeStr, "period", period.String())
+		writeError(w, svcErr, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, metricResponse(symbol, &exchange, period, map[string]float64{"highest": value}), http.StatusOK)
+}
+
+// HandleLowestPriceBySymbol handles GET /prices/lowest/{symbol}
+func (s *Server) HandleLowestPriceBySymbol(w http.ResponseWriter, r *http.Request) {
+	symbol := r.PathValue("symbol")
+	if symbol == "" {
+		writeError(w, fmt.Errorf("missing symbol"), http.StatusBadRequest)
+		return
+	}
+
+	period, err := parsePeriodParam(r)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	value, svcErr := s.market.GetLowestPrice(r.Context(), symbol, period)
+	if svcErr != nil {
+		s.logger.Error("Failed to get lowest price", "error", svcErr, "symbol", symbol, "period", period.String())
+		writeError(w, svcErr, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, metricResponse(symbol, nil, period, map[string]float64{"lowest": value}), http.StatusOK)
+}
+
+// HandleLowestPriceByExchange handles GET /prices/lowest/{exchange}/{symbol}
+func (s *Server) HandleLowestPriceByExchange(w http.ResponseWriter, r *http.Request) {
+	exchangeStr := r.PathValue("exchange")
+	symbol := r.PathValue("symbol")
+	if exchangeStr == "" || symbol == "" {
+		writeError(w, fmt.Errorf("missing exchange or symbol"), http.StatusBadRequest)
+		return
+	}
+
+	period, err := parsePeriodParam(r)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	exchange := models.Exchange(exchangeStr)
+	value, svcErr := s.market.GetLowestPriceByExchange(r.Context(), symbol, exchange, period)
+	if svcErr != nil {
+		s.logger.Error("Failed to get lowest price by exchange", "error", svcErr, "symbol", symbol, "exchange", exchangeStr, "period", period.String())
+		writeError(w, svcErr, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, metricResponse(symbol, &exchange, period, map[string]float64{"lowest": value}), http.StatusOK)
+}
+
+// HandleAveragePriceBySymbol handles GET /prices/average/{symbol}
+func (s *Server) HandleAveragePriceBySymbol(w http.ResponseWriter, r *http.Request) {
+	symbol := r.PathValue("symbol")
+	if symbol == "" {
+		writeError(w, fmt.Errorf("missing symbol"), http.StatusBadRequest)
+		return
+	}
+
+	period, err := parsePeriodParam(r)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	value, svcErr := s.market.GetAveragePrice(r.Context(), symbol, period)
+	if svcErr != nil {
+		s.logger.Error("Failed to get average price", "error", svcErr, "symbol", symbol, "period", period.String())
+		writeError(w, svcErr, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, metricResponse(symbol, nil, period, map[string]float64{"average": value}), http.StatusOK)
+}
+
+// HandleAveragePriceByExchange handles GET /prices/average/{exchange}/{symbol}
+func (s *Server) HandleAveragePriceByExchange(w http.ResponseWriter, r *http.Request) {
+	exchangeStr := r.PathValue("exchange")
+	symbol := r.PathValue("symbol")
+	if exchangeStr == "" || symbol == "" {
+		writeError(w, fmt.Errorf("missing exchange or symbol"), http.StatusBadRequest)
+		return
+	}
+
+	period, err := parsePeriodParam(r)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
+	}
+
+	exchange := models.Exchange(exchangeStr)
+	value, svcErr := s.market.GetAveragePriceByExchange(r.Context(), symbol, exchange, period)
+	if svcErr != nil {
+		s.logger.Error("Failed to get average price by exchange", "error", svcErr, "symbol", symbol, "exchange", exchangeStr, "period", period.String())
+		writeError(w, svcErr, http.StatusBadRequest)
+		return
+	}
+
+	writeJSON(w, metricResponse(symbol, &exchange, period, map[string]float64{"average": value}), http.StatusOK)
+}
+
+// HandleGetPriceSummary handles GET /prices/summary?symbol=... retained for compatibility
 func (s *Server) HandleGetPriceSummary(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	symbol := q.Get("symbol")
 	if symbol == "" {
-		http.Error(w, "missing required query param: symbol", http.StatusBadRequest)
+		writeError(w, fmt.Errorf("missing required query param: symbol"), http.StatusBadRequest)
 		return
 	}
 
-	periodStr := q.Get("period")
-	var period time.Duration
-	var err error
-	if periodStr == "" {
-		period = time.Minute
-	} else {
-		period, err = time.ParseDuration(periodStr)
-		if err != nil {
-			http.Error(w, "invalid period; expected Go duration like 30s, 5m, 1h", http.StatusBadRequest)
-			return
-		}
+	period, err := parsePeriodParamWithDefault(r, time.Minute)
+	if err != nil {
+		writeError(w, err, http.StatusBadRequest)
+		return
 	}
 
 	var exchangeFilter *models.Exchange
@@ -124,14 +272,12 @@ func (s *Server) HandleGetPriceSummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	summary, svcErr := s.market.GetPriceSummary(r.Context(), symbol, period, exchangeFilter)
-	w.Header().Set("Content-Type", "application/json")
 	if svcErr != nil {
 		s.logger.Error("Failed to get price summary", "error", svcErr, "symbol", symbol, "period", period.String())
-		http.Error(w, svcErr.Error(), http.StatusBadRequest)
+		writeError(w, svcErr, http.StatusBadRequest)
 		return
 	}
 
-	// include metadata in response
 	resp := map[string]any{
 		"symbol": symbol,
 		"period": period.String(),
@@ -146,5 +292,37 @@ func (s *Server) HandleGetPriceSummary(w http.ResponseWriter, r *http.Request) {
 		"average": summary.Average,
 		"count":   summary.Count,
 	}
-	_ = json.NewEncoder(w).Encode(resp)
+
+	writeJSON(w, resp, http.StatusOK)
+}
+
+func parsePeriodParam(r *http.Request) (time.Duration, error) {
+	return parsePeriodParamWithDefault(r, time.Minute)
+}
+
+func parsePeriodParamWithDefault(r *http.Request, fallback time.Duration) (time.Duration, error) {
+	periodStr := r.URL.Query().Get("period")
+	if periodStr == "" {
+		return fallback, nil
+	}
+
+	period, err := time.ParseDuration(periodStr)
+	if err != nil {
+		return 0, fmt.Errorf("invalid period; expected Go duration like 30s, 5m, 1h")
+	}
+	return period, nil
+}
+
+func metricResponse(symbol string, exchange *models.Exchange, period time.Duration, metrics map[string]float64) map[string]any {
+	resp := map[string]any{
+		"symbol":  symbol,
+		"period":  period.String(),
+		"metrics": metrics,
+	}
+
+	if exchange != nil {
+		resp["exchange"] = string(*exchange)
+	}
+
+	return resp
 }

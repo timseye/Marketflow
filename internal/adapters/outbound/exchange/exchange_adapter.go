@@ -166,7 +166,7 @@ func (u *ExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, confi
 		}
 
 		// Parse and handle the message
-		if err := u.handleMessage([]byte(line), config, out); err != nil {
+		if err := u.handleMessage(ctx, []byte(line), config, out); err != nil {
 			log.Printf("[%s] Failed to handle message: %v", config.Name, err)
 			// Don't return error - continue processing other messages
 		}
@@ -174,7 +174,7 @@ func (u *ExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, confi
 }
 
 // handleMessage parses JSON and sends data to channel
-func (u *ExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, out chan<- models.PriceData) error {
+func (u *ExchangeAdapter) handleMessage(ctx context.Context, message []byte, config ExchangeConfig, out chan<- models.PriceData) error {
 	// Parse JSON
 	var trade exchangeMessage
 	if err := json.Unmarshal(message, &trade); err != nil {
@@ -190,11 +190,11 @@ func (u *ExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, o
 		return fmt.Errorf("failed to convert: %w", err)
 	}
 
-	// Send data to channel
+	// Send data to channel while honoring caller context
 	select {
 	case out <- priceData:
-	case <-context.Background().Done():
-		return context.Background().Err()
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 
 	return nil

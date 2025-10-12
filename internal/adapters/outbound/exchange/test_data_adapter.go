@@ -15,6 +15,7 @@ type TestDataAdapter struct {
 	exchange   models.Exchange
 	basePrice  map[models.TradingPair]float64
 	volatility float64
+	rng        *rand.Rand
 }
 
 var _ outbound.ExchangeListener = (*TestDataAdapter)(nil)
@@ -34,6 +35,7 @@ func NewTestDataAdapter(exchange models.Exchange, pairs []models.TradingPair) *T
 		exchange:   exchange,
 		basePrice:  basePrices,
 		volatility: 0.02,
+		rng:        rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 }
 
@@ -62,8 +64,11 @@ func (t *TestDataAdapter) Start(ctx context.Context, out chan<- models.PriceData
 // generatePriceData creates simulated price data with realistic price movements
 func (t *TestDataAdapter) generatePriceData(pair models.TradingPair) models.PriceData {
 	basePrice := t.basePrice[pair]
+	if basePrice == 0 {
+		basePrice = 100.0
+	}
 
-	change := rand.NormFloat64() * t.volatility * basePrice
+	change := t.rng.NormFloat64() * t.volatility * basePrice
 	newPrice := basePrice + change
 
 	if newPrice <= 0 {
@@ -72,7 +77,7 @@ func (t *TestDataAdapter) generatePriceData(pair models.TradingPair) models.Pric
 
 	t.basePrice[pair] = newPrice
 
-	volume := 0.1 + rand.Float64()*9.9
+	volume := 0.1 + t.rng.Float64()*9.9
 
 	return models.PriceData{
 		Exchange:  t.exchange,

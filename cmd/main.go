@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"marketflow/internal/adapters/outbound/exchange"
+	"marketflow/internal/adapters/outbound/postgres"
 	"marketflow/internal/domain/models"
 	"marketflow/pkg/config"
 	"marketflow/pkg/logger"
@@ -51,6 +52,27 @@ func main() {
 	logger.Info("Test mode", "enabled", cfg.IsTestModeEnabled())
 
 	ctx, cancel := context.WithCancel(context.Background())
+
+	// Test PostgreSQL connection
+	logger.Info("Connecting to PostgreSQL...")
+	postgresRepo, err := postgres.NewRepository(ctx, cfg.GetPostgresConnectionString())
+	if err != nil {
+		logger.Fatal("Failed to connect to PostgreSQL", "error", err)
+	}
+	defer postgresRepo.Close()
+
+	if err := postgresRepo.Ping(ctx); err != nil {
+		logger.Fatal("Failed to ping PostgreSQL", "error", err)
+	}
+	logger.Info("PostgreSQL connection successful!")
+
+	// Run migrations
+	logger.Info("Creating database tables...")
+	if err := postgresRepo.CreateTables(ctx); err != nil {
+		logger.Fatal("Failed to create tables", "error", err)
+	}
+	logger.Info("Database tables ready")
+
 	defer cancel()
 
 	// All 5 required trading pairs

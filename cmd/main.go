@@ -1,14 +1,14 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
-	"net/http"
+	"log/slog"
 	"os"
 	"time"
 
-	"marketflow/internal/adapters/outbound/exchange"
+	httpAdapter "marketflow/internal/adapters/inbound/http"
+	"marketflow/internal/application/services"
 	"marketflow/internal/domain/models"
 	"marketflow/pkg/config"
 	"marketflow/pkg/logger"
@@ -50,62 +50,55 @@ func main() {
 	logger.Info("PostgreSQL configured", "host", cfg.Postgres.Host, "port", cfg.Postgres.Port, "database", cfg.Postgres.Database)
 	logger.Info("Test mode", "enabled", cfg.IsTestModeEnabled())
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	structuredLogger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
 
 	// All 5 required trading pairs
 	pairs := models.AllTradingPairs()
 
-	// Create channel for price data
-	priceDataChan := make(chan models.PriceData, 100)
+	// TODO: Initialize Redis adapter with cfg.Redis
+	// TODO: Initialize PostgreSQL adapter with cfg.Postgres
+	// For now, using mock repos - these should be replaced with actual implementations
+	cacheRepo := &MockCacheRepository{}
+	storageRepo := &MockStorageRepository{}
 
-	// Start price data processor goroutine
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case price := <-priceDataChan:
-				logger.Info("Price update received",
-					"symbol", price.Symbol,
-					"exchange", price.Exchange,
-					"price", price.Price,
-					"volume", price.Volume,
-				)
-			}
-		}
-	}()
+	// Create services
+	distributor := services.NewDistributor(
+		structuredLogger.With("component", "distributor"), cacheRepo, storageRepo, pairs)
 
-	logger.Info("Starting unified exchange listener...")
-	unifiedAdapter := exchange.CreateLiveAdapter(pairs)
-	go func() {
-		if err := unifiedAdapter.Start(ctx, priceDataChan); err != nil {
-			logger.Error("Unified exchange adapter error", "error", err)
-		}
-	}()
+	// Create HTTP server with direct service dependencies
+	server := httpAdapter.NewServer(
+		structuredLogger.With("component", "http"),
+		cfg.GetServerAddr(),
+		distributor.GetHealthChecker(),
+		distributor.GetModeManager(),
+		distributor,
+	)
 
+	if err := distributor.Start(); err != nil {
+		logger.Fatal("Failed to start system services", "error", err)
+	}
+
+	// Start HTTP server in goroutine
 	go func() {
-		mux := http.NewServeMux()
-		mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"status":"healthy","exchanges":3}`)
-		})
-		if err := http.ListenAndServe(cfg.GetServerAddr(), mux); err != nil {
+		if err := server.Start(); err != nil {
 			logger.Fatal("HTTP server error", "error", err)
 		}
 	}()
-
-	// TODO: Initialize Redis with cfg.Redis
-	// TODO: Initialize PostgreSQL with cfg.Postgres
-	// TODO: Start test exchanges if mode is test
 
 	// Setup graceful shutdown
 	shutdownHandler := shutdown.New(5 * time.Second)
 
 	// Register cleanup functions
 	shutdownHandler.Register(func() error {
-		logger.Info("Canceling context...")
-		cancel()
+		logger.Info("Stopping HTTP server...")
+		return server.Stop()
+	})
+
+	shutdownHandler.Register(func() error {
+		logger.Info("Stopping system services...")
+		distributor.Stop()
 		return nil
 	})
 

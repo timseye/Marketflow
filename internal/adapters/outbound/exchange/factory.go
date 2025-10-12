@@ -17,11 +17,16 @@ func CreateTestModeAdapters(pairs []models.TradingPair) []outbound.ExchangeListe
 // CreateProductionAdapters creates a single unified adapter for production mode
 func CreateProductionAdapters(pairs []models.TradingPair) []outbound.ExchangeListener {
 	return []outbound.ExchangeListener{
-		NewUnifiedExchangeAdapter(pairs),
+		NewExchangeAdapter(pairs),
 	}
 }
 
 // CreateLiveAdapter creates a single adapter for live mode
 func CreateLiveAdapter(pairs []models.TradingPair) outbound.ExchangeListener {
-	return NewUnifiedExchangeAdapter(pairs)
+	return NewLiveClient(pairs)
+}
+
+// CreateTestGenerator creates a test generator for TCP server mode
+func CreateTestGenerator(pairs []models.TradingPair) *TestGenerator {
+	return NewTestGenerator(pairs)
 }

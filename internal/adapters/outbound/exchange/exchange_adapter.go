@@ -21,16 +21,16 @@ type ExchangeConfig struct {
 	Exchange models.Exchange
 }
 
-// UnifiedExchangeAdapter manages connections to multiple exchanges with separate goroutines
-type UnifiedExchangeAdapter struct {
+// ExchangeAdapter manages connections to multiple exchanges with separate goroutines
+type ExchangeAdapter struct {
 	configs []ExchangeConfig
 	pairs   []models.TradingPair
 }
 
-var _ outbound.ExchangeListener = (*UnifiedExchangeAdapter)(nil)
+var _ outbound.ExchangeListener = (*ExchangeAdapter)(nil)
 
-// NewUnifiedExchangeAdapter creates a new unified exchange adapter
-func NewUnifiedExchangeAdapter(pairs []models.TradingPair) *UnifiedExchangeAdapter {
+// NewExchangeAdapter creates a new unified exchange adapter
+func NewExchangeAdapter(pairs []models.TradingPair) *ExchangeAdapter {
 	configs := []ExchangeConfig{
 		{
 			Name:     "Exchange1",
@@ -49,7 +49,7 @@ func NewUnifiedExchangeAdapter(pairs []models.TradingPair) *UnifiedExchangeAdapt
 		},
 	}
 
-	return &UnifiedExchangeAdapter{
+	return &ExchangeAdapter{
 		configs: configs,
 		pairs:   pairs,
 	}
@@ -62,7 +62,7 @@ type exchangeMessage struct {
 }
 
 // Start implements outbound.ExchangeListener - starts all exchange connections in separate goroutines
-func (u *UnifiedExchangeAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
 	var wg sync.WaitGroup
 	errChan := make(chan error, len(u.configs))
 
@@ -100,7 +100,7 @@ func (u *UnifiedExchangeAdapter) Start(ctx context.Context, handler func(models.
 }
 
 // startExchangeConnection handles connection to a single exchange with reconnection logic
-func (u *UnifiedExchangeAdapter) startExchangeConnection(ctx context.Context, config ExchangeConfig, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) startExchangeConnection(ctx context.Context, config ExchangeConfig, handler func(models.PriceData)) error {
 	for {
 		// Check cancellation
 		select {
@@ -140,7 +140,7 @@ func (u *UnifiedExchangeAdapter) startExchangeConnection(ctx context.Context, co
 }
 
 // readMessages reads and processes incoming TCP messages from a specific connection
-func (u *UnifiedExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, config ExchangeConfig, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, config ExchangeConfig, handler func(models.PriceData)) error {
 	scanner := bufio.NewScanner(conn)
 
 	for {
@@ -174,7 +174,7 @@ func (u *UnifiedExchangeAdapter) readMessages(ctx context.Context, conn net.Conn
 }
 
 // handleMessage parses JSON and calls the handler
-func (u *UnifiedExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, handler func(models.PriceData)) error {
 	// Parse JSON
 	var trade exchangeMessage
 	if err := json.Unmarshal(message, &trade); err != nil {
@@ -197,7 +197,7 @@ func (u *UnifiedExchangeAdapter) handleMessage(message []byte, config ExchangeCo
 }
 
 // isWantedPair checks if we're interested in this trading pair
-func (u *UnifiedExchangeAdapter) isWantedPair(symbol string) bool {
+func (u *ExchangeAdapter) isWantedPair(symbol string) bool {
 	for _, pair := range u.pairs {
 		if string(pair) == symbol {
 			return true
@@ -207,7 +207,7 @@ func (u *UnifiedExchangeAdapter) isWantedPair(symbol string) bool {
 }
 
 // convertToPriceData transforms exchange format to our domain model
-func (u *UnifiedExchangeAdapter) convertToPriceData(trade exchangeMessage, exchange models.Exchange) (models.PriceData, error) {
+func (u *ExchangeAdapter) convertToPriceData(trade exchangeMessage, exchange models.Exchange) (models.PriceData, error) {
 	return models.PriceData{
 		Exchange:  exchange,
 		Symbol:    trade.Symbol,

@@ -57,8 +57,9 @@ func (mm *ModeManager) SwitchToTestMode() error {
 	mm.mutex.Lock()
 	defer mm.mutex.Unlock()
 
-	if mm.currentMode == ModeTest {
-		return fmt.Errorf("already in test mode")
+	// If already in test mode but no listeners are active, force restart
+	if mm.currentMode == ModeTest && len(mm.currentListeners) > 0 {
+		return fmt.Errorf("already in test mode with active listeners")
 	}
 
 	mm.logger.Info("Switching to test mode")

@@ -70,12 +70,10 @@ func (d *Distributor) Start() error {
 	d.logger.Info("Starting market data distributor", "trading_pairs", len(d.tradingPairs))
 	d.dataProcessor.Start()
 
-	// Start in test mode if not already in test mode
-	if d.modeManager.GetCurrentMode() != ModeTest {
-		if err := d.modeManager.SwitchToTestMode(); err != nil {
-			d.logger.Error("Failed to start in test mode", "error", err)
-			return err
-		}
+	// Always ensure test mode is properly initialized with listeners
+	if err := d.modeManager.SwitchToTestMode(); err != nil {
+		d.logger.Error("Failed to start in test mode", "error", err)
+		return err
 	}
 
 	if err := d.modeManager.StartTestGenerator(); err != nil {

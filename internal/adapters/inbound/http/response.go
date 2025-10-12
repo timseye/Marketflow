@@ -23,11 +23,5 @@ func writeError(w http.ResponseWriter, err error, statusCode int) {
 	errorResponse := map[string]string{
 		"error": err.Error(),
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
-
-	if encodeErr := json.NewEncoder(w).Encode(errorResponse); encodeErr != nil {
-		slog.Error("Failed to encode error response", "error", encodeErr)
-	}
+	writeJSON(w, errorResponse, statusCode)
 }

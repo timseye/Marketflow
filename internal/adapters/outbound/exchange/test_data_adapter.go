@@ -79,6 +79,6 @@ func (t *TestDataAdapter) generatePriceData(pair models.TradingPair) models.Pric
 		Symbol:    string(pair),
 		Price:     newPrice,
 		Volume:    volume,
-		Timestamp: time.Now().Unix(),
+		Timestamp: time.Now().UnixMilli(), // Use milliseconds consistently
 	}
 }

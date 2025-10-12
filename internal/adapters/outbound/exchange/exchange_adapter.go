@@ -217,6 +217,6 @@ func (u *ExchangeAdapter) convertToPriceData(trade exchangeMessage, exchange mod
 		Symbol:    trade.Symbol,
 		Price:     trade.Price,
 		Volume:    0,
-		Timestamp: trade.Timestamp / 1000, // Convert milliseconds → seconds
+		Timestamp: trade.Timestamp, // Keep milliseconds for timestampFromMillis()
 	}, nil
 }

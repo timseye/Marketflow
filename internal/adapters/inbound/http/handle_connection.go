@@ -4,8 +4,9 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"marketflow/internal/domain/models"
 	"net"
+
+	"marketflow/internal/domain/models"
 )
 
 func HandleConnection(address string) {

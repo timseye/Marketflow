@@ -89,7 +89,7 @@ func (hc *HealthChecker) checkRedis(ctx context.Context) ComponentStatus {
 		Details:   make(map[string]interface{}),
 	}
 
-	_, err := hc.cacheRepo.GetLatestPrice(checkCtx, "Exchange1", "BTCUSDT")
+	err := hc.cacheRepo.Ping(checkCtx)
 
 	duration := time.Since(start)
 	component.Details["response_time_ms"] = duration.Milliseconds()

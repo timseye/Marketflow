@@ -5,49 +5,49 @@ import (
 	"os"
 )
 
-var defaultLogger *slog.Logger
+var (
+	defaultLogger *slog.Logger
+	currentLevel  = slog.LevelInfo
+	currentFormat = "text"
+)
 
 // init initializes the default logger
 func init() {
-	defaultLogger = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
-	}))
+	rebuildLogger()
 }
 
 // SetLevel sets the logging level
 func SetLevel(level string) {
-	var logLevel slog.Level
 	switch level {
 	case "debug":
-		logLevel = slog.LevelDebug
+		currentLevel = slog.LevelDebug
 	case "info":
-		logLevel = slog.LevelInfo
+		currentLevel = slog.LevelInfo
 	case "warn":
-		logLevel = slog.LevelWarn
+		currentLevel = slog.LevelWarn
 	case "error":
-		logLevel = slog.LevelError
+		currentLevel = slog.LevelError
 	default:
-		logLevel = slog.LevelInfo
+		currentLevel = slog.LevelInfo
 	}
 
-	defaultLogger = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: logLevel,
-	}))
+	rebuildLogger()
 }
 
 // SetFormat sets the logging format
 func SetFormat(format string) {
-	var handler slog.Handler
-	if format == "json" {
-		handler = slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-			Level: slog.LevelInfo,
-		})
+	if format != "json" {
+		currentFormat = "text"
 	} else {
-		handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-			Level: slog.LevelInfo,
-		})
+		currentFormat = "json"
 	}
-	defaultLogger = slog.New(handler)
+
+	rebuildLogger()
+}
+
+// GetLogger returns the shared structured logger
+func GetLogger() *slog.Logger {
+	return defaultLogger
 }
 
 func Info(msg string, args ...any) {
@@ -69,4 +69,17 @@ func Error(msg string, args ...any) {
 func Fatal(msg string, args ...any) {
 	defaultLogger.Error(msg, args...)
 	os.Exit(1)
+}
+
+func rebuildLogger() {
+	opts := &slog.HandlerOptions{Level: currentLevel}
+
+	var handler slog.Handler
+	if currentFormat == "json" {
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+	} else {
+		handler = slog.NewTextHandler(os.Stdout, opts)
+	}
+
+	defaultLogger = slog.New(handler)
 }

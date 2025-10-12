@@ -63,10 +63,6 @@ func (r *Repository) SaveMarketStats(ctx context.Context, stats models.MarketSta
 	return nil
 }
 
-func (r *Repository) CreateTables(ctx context.Context) error {
-	return NewMigrations(r.pool).Apply(ctx)
-}
-
 func (r *Repository) SavePriceData(ctx context.Context, price models.PriceData) error {
 	if (price == models.PriceData{}) {
 		return errors.New("empty price data")

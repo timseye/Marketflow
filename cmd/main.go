@@ -61,12 +61,7 @@ func main() {
 	}
 	logger.Info("PostgreSQL connection successful!")
 
-	logger.Info("Ensuring database schema is ready...")
-	if err := postgresRepo.CreateTables(ctx); err != nil {
-		postgresRepo.Close()
-		logger.Fatal("Failed to create tables", "error", err)
-	}
-	logger.Info("Database schema ready")
+	logger.Info("Database schema is initialized")
 
 	logger.Info("Connecting to Redis...")
 	redisRepo := redisAdapter.NewRedisAdapter(cfg.GetRedisAddr())

@@ -62,7 +62,7 @@ type exchangeMessage struct {
 }
 
 // Start implements outbound.ExchangeListener - starts all exchange connections in separate goroutines
-func (u *ExchangeAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) Start(ctx context.Context, out chan<- models.PriceData) error {
 	var wg sync.WaitGroup
 	errChan := make(chan error, len(u.configs))
 
@@ -71,7 +71,7 @@ func (u *ExchangeAdapter) Start(ctx context.Context, handler func(models.PriceDa
 		wg.Add(1)
 		go func(cfg ExchangeConfig) {
 			defer wg.Done()
-			err := u.startExchangeConnection(ctx, cfg, handler)
+			err := u.startExchangeConnection(ctx, cfg, out)
 			if err != nil {
 				select {
 				case errChan <- fmt.Errorf("[%s] error: %w", cfg.Name, err):
@@ -100,7 +100,7 @@ func (u *ExchangeAdapter) Start(ctx context.Context, handler func(models.PriceDa
 }
 
 // startExchangeConnection handles connection to a single exchange with reconnection logic
-func (u *ExchangeAdapter) startExchangeConnection(ctx context.Context, config ExchangeConfig, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) startExchangeConnection(ctx context.Context, config ExchangeConfig, out chan<- models.PriceData) error {
 	for {
 		// Check cancellation
 		select {
@@ -124,7 +124,7 @@ func (u *ExchangeAdapter) startExchangeConnection(ctx context.Context, config Ex
 		log.Printf("[%s] Connected successfully", config.Name)
 
 		// Read messages (blocks here until error)
-		err = u.readMessages(ctx, conn, config, handler)
+		err = u.readMessages(ctx, conn, config, out)
 
 		// Connection lost
 		log.Printf("[%s] Connection lost: %v. Reconnecting...", config.Name, err)
@@ -140,7 +140,7 @@ func (u *ExchangeAdapter) startExchangeConnection(ctx context.Context, config Ex
 }
 
 // readMessages reads and processes incoming TCP messages from a specific connection
-func (u *ExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, config ExchangeConfig, handler func(models.PriceData)) error {
+func (u *ExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, config ExchangeConfig, out chan<- models.PriceData) error {
 	scanner := bufio.NewScanner(conn)
 
 	for {
@@ -166,15 +166,15 @@ func (u *ExchangeAdapter) readMessages(ctx context.Context, conn net.Conn, confi
 		}
 
 		// Parse and handle the message
-		if err := u.handleMessage([]byte(line), config, handler); err != nil {
+		if err := u.handleMessage([]byte(line), config, out); err != nil {
 			log.Printf("[%s] Failed to handle message: %v", config.Name, err)
 			// Don't return error - continue processing other messages
 		}
 	}
 }
 
-// handleMessage parses JSON and calls the handler
-func (u *ExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, handler func(models.PriceData)) error {
+// handleMessage parses JSON and sends data to channel
+func (u *ExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, out chan<- models.PriceData) error {
 	// Parse JSON
 	var trade exchangeMessage
 	if err := json.Unmarshal(message, &trade); err != nil {
@@ -190,8 +190,12 @@ func (u *ExchangeAdapter) handleMessage(message []byte, config ExchangeConfig, h
 		return fmt.Errorf("failed to convert: %w", err)
 	}
 
-	// Call the handler (this sends data to your application)
-	handler(priceData)
+	// Send data to channel
+	select {
+	case out <- priceData:
+	case <-context.Background().Done():
+		return context.Background().Err()
+	}
 
 	return nil
 }

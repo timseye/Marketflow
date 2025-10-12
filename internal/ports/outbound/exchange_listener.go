@@ -6,5 +6,5 @@ import (
 )
 
 type ExchangeListener interface {
-	Start(ctx context.Context, handler func(models.PriceData)) error
+	Start(ctx context.Context, out chan<- models.PriceData) error
 }

@@ -38,7 +38,7 @@ func NewTestDataAdapter(exchange models.Exchange, pairs []models.TradingPair) *T
 }
 
 // Start implements outbound.ExchangeListener
-func (t *TestDataAdapter) Start(ctx context.Context, handler func(models.PriceData)) error {
+func (t *TestDataAdapter) Start(ctx context.Context, out chan<- models.PriceData) error {
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 
@@ -49,7 +49,11 @@ func (t *TestDataAdapter) Start(ctx context.Context, handler func(models.PriceDa
 		case <-ticker.C:
 			for _, pair := range t.pairs {
 				priceData := t.generatePriceData(pair)
-				handler(priceData)
+				select {
+				case out <- priceData:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
 			}
 		}
 	}

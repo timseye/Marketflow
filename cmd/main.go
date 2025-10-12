@@ -56,19 +56,30 @@ func main() {
 	// All 5 required trading pairs
 	pairs := models.AllTradingPairs()
 
-	handler := func(price models.PriceData) {
-		logger.Info("Price update received",
-			"symbol", price.Symbol,
-			"exchange", price.Exchange,
-			"price", price.Price,
-			"volume", price.Volume,
-		)
-	}
+	// Create channel for price data
+	priceDataChan := make(chan models.PriceData, 100)
+
+	// Start price data processor goroutine
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case price := <-priceDataChan:
+				logger.Info("Price update received",
+					"symbol", price.Symbol,
+					"exchange", price.Exchange,
+					"price", price.Price,
+					"volume", price.Volume,
+				)
+			}
+		}
+	}()
 
 	logger.Info("Starting unified exchange listener...")
 	unifiedAdapter := exchange.CreateLiveAdapter(pairs)
 	go func() {
-		if err := unifiedAdapter.Start(ctx, handler); err != nil {
+		if err := unifiedAdapter.Start(ctx, priceDataChan); err != nil {
 			logger.Error("Unified exchange adapter error", "error", err)
 		}
 	}()

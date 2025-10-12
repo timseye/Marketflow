@@ -34,17 +34,17 @@ func NewExchangeAdapter(pairs []models.TradingPair) *ExchangeAdapter {
 	configs := []ExchangeConfig{
 		{
 			Name:     "Exchange1",
-			Address:  "127.0.0.1:40101",
+			Address:  "exchange1:40101",
 			Exchange: models.Exchange1,
 		},
 		{
 			Name:     "Exchange2",
-			Address:  "127.0.0.1:40102",
+			Address:  "exchange2:40102",
 			Exchange: models.Exchange2,
 		},
 		{
 			Name:     "Exchange3",
-			Address:  "127.0.0.1:40103",
+			Address:  "exchange3:40103",
 			Exchange: models.Exchange3,
 		},
 	}

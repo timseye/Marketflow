@@ -28,7 +28,7 @@ services:
       - marketflow-network
 
   exchange1:
-    image: exchange1-amd64:latest
+    image: exchange1:latest
     container_name: marketflow-exchange1
     ports:
       - "40101:40101"
@@ -37,7 +37,7 @@ services:
       - marketflow-network
 
   exchange2:
-    image: exchange2-amd64:latest
+    image: exchange2:latest
     container_name: marketflow-exchange2
     ports:
       - "40102:40102"
@@ -46,7 +46,7 @@ services:
       - marketflow-network
 
   exchange3:
-    image: exchange3-amd64:latest
+    image: exchange3:latest
     container_name: marketflow-exchange3
     ports:
       - "40103:40103"

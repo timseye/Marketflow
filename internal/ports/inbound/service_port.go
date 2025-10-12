@@ -1,16 +1,49 @@
 package inbound
 
-// DataService defines the interface for managing market data
+import (
+	"context"
+
+	"marketflow/internal/application/services"
+	"marketflow/internal/domain/models"
+)
+
+// interface for managing market data processing
 type DataService interface {
-	// TODO: Define data management methods
+	Start() error
+	Stop()
+	ProcessPriceData(data models.PriceData)
+	GetStatus() map[string]interface{}
 }
 
-// HealthService defines the interface for system health checks
+// interface for system health checks
 type HealthService interface {
-	// TODO: Define health check methods
+	CheckHealth(ctx context.Context) *services.SystemHealth
+	GetQuickHealth() map[string]interface{}
 }
 
-// ModeService defines the interface for switching between Live/Test modes
+// interface for switching between live/test modes
 type ModeService interface {
-	// TODO: Define mode switching methods
+	GetCurrentMode() services.OperationMode
+	SwitchToTestMode() error
+	SwitchToLiveMode() error
+	StartTestGenerator() error
+	GetStatus() map[string]interface{}
+}
+
+// interface for overall system distribution
+type SystemService interface {
+	Start() error
+	Stop()
+	GetCurrentMode() services.OperationMode
+	SwitchToTestMode() error
+	SwitchToLiveMode() error
+	ProcessPriceData(data models.PriceData)
+	GetStatus() map[string]interface{}
+}
+
+// interface for price aggregation and statistics
+type PriceService interface {
+	Start()
+	Stop()
+	AddPriceData(data models.PriceData)
 }
